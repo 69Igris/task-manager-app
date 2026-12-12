@@ -39,8 +39,14 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Skip Next.js internal requests and HMR
-  if (event.request.url.includes('/_next/') || 
+  // Only GET can be cached; let POSTs etc. go straight to the network
+  if (event.request.method !== 'GET') {
+    return;
+  }
+
+  // Skip Next.js internals, HMR, and Vercel's Speed Insights / Analytics endpoints
+  if (event.request.url.includes('/_next/') ||
+      event.request.url.includes('/_vercel/') ||
       event.request.url.includes('/webpack-hmr') ||
       event.request.url.includes('hot-update')) {
     return;
