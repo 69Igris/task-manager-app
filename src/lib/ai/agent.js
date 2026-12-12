@@ -21,6 +21,7 @@ const MAX_TOOL_RESULT_CHARS = 24000;
 const MAX_ACTIONS_PER_TURN = 20;
 const ARTIFACT_TOOLS = new Set(['get_sprint_summary', 'get_priority_recommendations', 'get_daily_briefing']);
 const AUTO_RISKS = new Set(['reversible']);
+const MAX_RATE_LIMIT_WAITS = 4;
 
 export class AgentError extends Error {
   constructor(message, code, status = 500) {
@@ -80,6 +81,7 @@ export async function runAgentTurn({ prisma, user, provider, cfg, history, messa
   });
 
   async function callModel(toolResults) {
+    let rateLimitWaits = 0;
     for (let attempt = 0; ; attempt += 1) {
       if (Date.now() >= deadline) throw new ProviderError('The assistant ran out of time.', 'timeout');
       try {
@@ -91,7 +93,18 @@ export async function runAgentTurn({ prisma, user, provider, cfg, history, messa
         return res;
       } catch (error) {
         const err = error instanceof ProviderError ? error : new ProviderError('Unexpected AI provider failure.', 'unknown');
-        if (!err.retryable || attempt >= cfg.providerRetries || controller.signal.aborted) throw err;
+        if (!err.retryable || controller.signal.aborted) throw err;
+        // Rate limits say when capacity frees up: wait that long if it fits
+        // before the deadline, without spending the ordinary retry budget.
+        if (err.code === 'rate_limited' && err.retryAfterMs && rateLimitWaits < MAX_RATE_LIMIT_WAITS) {
+          if (Date.now() + err.retryAfterMs + 5000 > deadline) throw err;
+          rateLimitWaits += 1;
+          attempt -= 1;
+          usage.modelCalls -= 1; // the rejected call produced nothing
+          await sleep(err.retryAfterMs);
+          continue;
+        }
+        if (attempt >= cfg.providerRetries) throw err;
         await sleep(Math.min(500 * 2 ** attempt, Math.max(0, deadline - Date.now())));
       }
     }

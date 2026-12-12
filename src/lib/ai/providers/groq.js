@@ -29,7 +29,15 @@ async function toProviderError(res) {
   try { body = await res.json(); } catch { /* non-JSON error body */ }
   const code = body?.error?.code;
   if (res.status === 401 || res.status === 403) return new ProviderError('The AI provider rejected the credentials.', 'auth');
-  if (res.status === 429) return new ProviderError('The AI provider is rate limiting requests.', 'rate_limited', true);
+  if (res.status === 429) {
+    // Free-tier token-per-minute limits are hit mid-turn; say how long to wait.
+    const headerSecs = Number.parseFloat(res.headers?.get?.('retry-after'));
+    const msgSecs = Number.parseFloat(/try again in ([\d.]+)s/i.exec(body?.error?.message || '')?.[1]);
+    const secs = Number.isFinite(msgSecs) ? msgSecs : headerSecs;
+    return Object.assign(new ProviderError('The AI provider is rate limiting requests.', 'rate_limited', true), {
+      retryAfterMs: Number.isFinite(secs) ? Math.ceil(secs * 1000) + 250 : undefined,
+    });
+  }
   // The model produced a malformed tool call; a fresh attempt usually succeeds.
   if (res.status === 400 && code === 'tool_use_failed') {
     return new ProviderError('The model produced an invalid tool call.', 'unavailable', true);

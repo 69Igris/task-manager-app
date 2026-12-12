@@ -21,6 +21,22 @@ const PROVIDER_DEFAULTS = {
   groq: { model: 'openai/gpt-oss-120b', maxOutputTokens: 8192 },
 };
 
+// A valid IANA zone for Intl. Hosts like Vercel/AWS Lambda set TZ=":UTC" (the
+// leading colon is POSIX syntax Intl rejects), and env values are sometimes
+// pasted with quotes; anything still invalid falls back to UTC.
+export function resolveTimezone(...candidates) {
+  for (const raw of candidates) {
+    if (typeof raw !== 'string') continue;
+    const tz = raw.trim().replace(/^["']|["']$/g, '').replace(/^:/, '').trim();
+    if (!tz) continue;
+    try {
+      new Intl.DateTimeFormat('en-US', { timeZone: tz });
+      return tz;
+    } catch { /* try the next candidate */ }
+  }
+  return 'UTC';
+}
+
 export function getAiConfig() {
   const provider = str('AI_PROVIDER', 'anthropic');
   const defaults = PROVIDER_DEFAULTS[provider] || PROVIDER_DEFAULTS.anthropic;
@@ -53,7 +69,7 @@ export function getAiConfig() {
     proposalTtlMinutes: int('AI_PROPOSAL_TTL_MINUTES', 60 * 24),
 
     // Project intelligence
-    timezone: str('AI_TIMEZONE', process.env.TZ || 'UTC'),
+    timezone: resolveTimezone(process.env.AI_TIMEZONE, process.env.TZ),
     sprintLengthDays: int('AI_SPRINT_LENGTH_DAYS', 14, { max: 60 }),
     dueSoonDays: int('AI_DUE_SOON_DAYS', 3, { max: 30 }),
     staleDays: int('AI_STALE_DAYS', 7, { max: 90 }),

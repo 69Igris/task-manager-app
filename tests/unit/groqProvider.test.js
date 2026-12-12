@@ -89,6 +89,17 @@ describe('Groq provider', () => {
     expect(err).toMatchObject({ code, retryable });
   });
 
+  it('reports how long to wait when rate limited, and names a retired model', async () => {
+    const limited = mockFetch([{ status: 429, body: { error: { message: 'Rate limit reached ... Please try again in 14.7225s. Need more tokens?' } } }]);
+    const err = await createGroqProvider(cfg, { fetchImpl: limited.fetchImpl }).startTurn({ system: 's', tools, history: [], userMessage: 'x' }).next().catch((e) => e);
+    expect(err).toMatchObject({ code: 'rate_limited', retryable: true, retryAfterMs: 14973 });
+
+    const retired = mockFetch([{ status: 404, body: { error: { code: 'model_not_found', message: 'gone' } } }]);
+    const err2 = await createGroqProvider(cfg, { fetchImpl: retired.fetchImpl }).startTurn({ system: 's', tools, history: [], userMessage: 'x' }).next().catch((e) => e);
+    expect(err2).toMatchObject({ code: 'bad_request', retryable: false });
+    expect(err2.message).toMatch(/no longer available/);
+  });
+
   it('does not duplicate tool results when a failed request is retried', async () => {
     const { fetchImpl, requests } = mockFetch([
       completion({ tool_calls: [{ id: 'c1', type: 'function', function: { name: 'list_tasks', arguments: '{}' } }] }, 'tool_calls'),
