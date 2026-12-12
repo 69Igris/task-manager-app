@@ -94,7 +94,7 @@ function ExecutedActions({ actions }) {
  * `variant="popup"` is the compact desktop chat window opened from the
  * floating button (see the dashboard layout).
  */
-export default function AssistantChat({ variant = 'page', onClose }) {
+export default function AssistantChat({ variant = 'page', onClose, open = true }) {
   const popup = variant === 'popup';
   const { fetchWithAuth } = useAuth();
   const { showToast } = useToast();
@@ -124,8 +124,23 @@ export default function AssistantChat({ variant = 'page', onClose }) {
 
   useEffect(() => {
     api('/api/ai/status').then(({ ok, data }) => ok && setStatus(data));
-    api('/api/ai/conversations').then(({ ok, data }) => ok && setConversations(data.conversations || []));
   }, [api]);
+
+  // The desktop popup stays mounted between openings, so reload the list each
+  // time it opens and whenever the tab regains focus; otherwise chats created
+  // elsewhere (another tab or device) only appear after the next message.
+  useEffect(() => {
+    if (!open) return undefined;
+    const refresh = () => api('/api/ai/conversations').then(({ ok, data }) => ok && setConversations(data.conversations || []));
+    refresh();
+    const onVisible = () => document.visibilityState === 'visible' && refresh();
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('focus', onVisible);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('focus', onVisible);
+    };
+  }, [open, api]);
 
   useEffect(() => {
     const el = scrollerRef.current;
@@ -246,7 +261,7 @@ export default function AssistantChat({ variant = 'page', onClose }) {
     // Page: fixed height (viewport minus header and the layout's bottom padding)
     // so the message list scrolls internally and the composer stays in view.
     // Popup: fills the window the layout gives it.
-    <div className={popup ? 'flex h-full' : 'flex h-[calc(100dvh-56px-96px)] lg:h-[calc(100dvh-56px-40px)]'}>
+    <div className={popup ? 'flex h-full' : 'flex h-[calc(100dvh-56px-96px)] lg:h-[calc(100dvh-64px-40px)]'}>
       {/* Conversation list (wide screens, page only) */}
       {!popup && (
       <aside className="hidden xl:flex w-64 shrink-0 flex-col border-r bg-white" style={{ borderColor: 'var(--color-border)' }}>
@@ -288,7 +303,7 @@ export default function AssistantChat({ variant = 'page', onClose }) {
 
       <section className="flex-1 min-w-0 flex flex-col">
         <div ref={scrollerRef} className="flex-1 min-h-0 overflow-y-auto">
-        <div className={popup ? 'w-full px-4 pt-3' : 'w-full max-w-3xl mx-auto px-4 lg:px-6 pt-5'}>
+        <div className={popup ? 'w-full px-4 pt-3' : 'w-full max-w-3xl xl:max-w-4xl 2xl:max-w-5xl mx-auto px-4 lg:px-6 pt-5'}>
           {/* Conversation picker (popup, and narrow screens on the page) */}
           <div className={`${popup ? 'sticky top-0 z-10 -mx-4 px-4 pb-3 bg-white border-b mb-3' : 'xl:hidden mb-4'} flex items-center gap-2`} style={popup ? { borderColor: 'var(--color-divider)' } : undefined}>
             <select
@@ -362,7 +377,7 @@ export default function AssistantChat({ variant = 'page', onClose }) {
             {messages.map((m) => (
               <li key={m.key} className={m.role === 'user' ? 'flex justify-end' : ''}>
                 {m.role === 'user' ? (
-                  <div className="max-w-[85%] rounded-2xl rounded-br-md px-4 py-2.5 text-[14px] text-white whitespace-pre-wrap break-words" style={{ background: 'var(--color-accent)' }}>
+                  <div className="max-w-[85%] xl:max-w-[70%] rounded-2xl rounded-br-md px-4 py-2.5 text-[14px] text-white whitespace-pre-wrap break-words" style={{ background: 'var(--color-accent)' }}>
                     {m.content}
                   </div>
                 ) : (
@@ -418,7 +433,7 @@ export default function AssistantChat({ variant = 'page', onClose }) {
 
         {/* Composer */}
         <div className="shrink-0 border-t bg-white" style={{ borderColor: 'var(--color-border)' }}>
-          <div className={popup ? 'px-3 py-2.5' : 'max-w-3xl mx-auto px-4 lg:px-6 py-3'}>
+          <div className={popup ? 'px-3 py-2.5' : 'max-w-3xl xl:max-w-4xl 2xl:max-w-5xl mx-auto px-4 lg:px-6 py-3'}>
             <div className="flex items-end gap-2">
               <textarea
                 ref={inputRef}

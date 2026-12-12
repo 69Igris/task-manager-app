@@ -178,7 +178,7 @@ export default function NotesPage() {
       </div>
 
       <div
-        className="sticky top-14 z-10 bg-[color:var(--color-bg-inset)]/90 backdrop-blur-sm border-b"
+        className="sticky top-14 lg:top-16 z-10 bg-[color:var(--color-bg-inset)]/90 backdrop-blur-sm border-b"
         style={{ borderColor: 'var(--color-border)' }}
       >
         <div className="px-4 lg:px-8 py-3 flex items-center justify-between">

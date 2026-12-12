@@ -176,6 +176,12 @@ html { scroll-behavior: smooth; }
 .btn-primary:focus-visible { outline: none; box-shadow: var(--ring-focus); }
 .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
 
+/* Top-bar "New task" button: compact on mobile, larger on desktop (taller top bar). */
+.btn-new-task { padding: 7px 14px; font-size: 13px; }
+@media (min-width: 1024px) {
+  .btn-new-task { padding: 10px 22px; font-size: 14.5px; gap: 8px; }
+}
+
 /* Secondary */
 .btn-secondary {
   display: inline-flex;

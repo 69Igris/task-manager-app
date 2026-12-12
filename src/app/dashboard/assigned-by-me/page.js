@@ -251,7 +251,7 @@ export default function AssignedByMePage() {
   })();
 
   return (
-    <div className="lg:px-8 lg:pt-6 lg:pb-10 lg:space-y-5 max-w-6xl">
+    <div className="lg:px-8 lg:pt-6 lg:pb-10 lg:space-y-5">
       {/* Mobile hero */}
       <MobileHero
         title="Assigned"
@@ -369,6 +369,8 @@ export default function AssignedByMePage() {
         )}
       </div>
 
+      {/* Activity + upcoming: stacked on laptops, side by side on wide screens */}
+      <div className="hidden lg:grid gap-5 2xl:grid-cols-2">
       {/* Stats chart + upcoming — hidden on mobile to keep the focus on the task list */}
       <section className="hidden lg:block panel p-5">
         <div className="flex items-center justify-between mb-4">
@@ -494,6 +496,7 @@ export default function AssignedByMePage() {
           </div>
         )}
       </section>
+      </div>
 
       {selectedTask && (
         <TaskDetailsModal

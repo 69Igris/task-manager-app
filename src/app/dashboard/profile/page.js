@@ -154,7 +154,7 @@ export default function ProfilePage() {
   })();
 
   return (
-    <div className="lg:px-8 lg:pt-6 lg:pb-10 lg:space-y-5 max-w-6xl">
+    <div className="lg:px-8 lg:pt-6 lg:pb-10 lg:space-y-5">
       {/* Mobile hero */}
       <MobileHero
         title="Hi"
@@ -211,6 +211,8 @@ export default function ProfilePage() {
         ))}
       </div>
 
+      {/* Activity + upcoming: stacked on laptops, side by side on wide screens */}
+      <div className="hidden lg:grid gap-5 2xl:grid-cols-2">
       {/* Daily activity — desktop only */}
       <section className="hidden lg:block panel p-5">
         <div className="flex items-center justify-between mb-4">
@@ -315,6 +317,7 @@ export default function ProfilePage() {
           </div>
         )}
       </section>
+      </div>
 
       {/* Account — sign out lives here for mobile users. Also visible on desktop for symmetry. */}
       <section className="panel p-5">

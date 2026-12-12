@@ -144,15 +144,16 @@ export default function DashboardLayout({ children }) {
   return (
     <div className="min-h-screen flex bg-white">
       {/* Desktop sidebar */}
-      <aside className="hidden lg:flex w-60 shrink-0 flex-col border-r" style={{ borderColor: 'var(--color-border)' }}>
-        <div className="h-14 flex items-center gap-2 px-5 border-b" style={{ borderColor: 'var(--color-border)' }}>
+      {/* Sticky and viewport-tall, so the profile footer stays on screen on long pages */}
+      <aside className="hidden lg:flex lg:sticky lg:top-0 lg:h-screen w-60 shrink-0 flex-col border-r bg-white" style={{ borderColor: 'var(--color-border)' }}>
+        <div className="h-14 lg:h-16 shrink-0 flex items-center gap-2 px-5 border-b" style={{ borderColor: 'var(--color-border)' }}>
           <div className="h-7 w-7 rounded-md flex items-center justify-center" style={{ background: 'var(--color-accent)' }}>
             <div className="h-1.5 w-1.5 rounded-sm bg-white" />
           </div>
           <span className="text-[15px] font-medium tracking-tight">Task Manager</span>
         </div>
 
-        <nav className="flex-1 px-3 py-4">
+        <nav className="flex-1 min-h-0 overflow-y-auto px-3 py-4">
           <p className="px-2 mb-2 text-[11px] font-medium text-[color:var(--color-text-subtle)]">Workspace</p>
           <ul className="space-y-0.5">
             {NAV.map(({ path, label, Icon }) => {
@@ -200,7 +201,7 @@ export default function DashboardLayout({ children }) {
       <div className="flex-1 min-w-0 flex flex-col">
         {/* Top bar */}
         <header
-          className="h-14 flex items-center justify-between px-4 lg:px-6 border-b sticky top-0 z-30 bg-white"
+          className="h-14 lg:h-16 flex items-center justify-between px-4 lg:px-6 border-b sticky top-0 z-30 bg-white"
           style={{ borderColor: 'var(--color-border)' }}
         >
           <div className="flex items-center gap-2 lg:hidden">
@@ -219,10 +220,9 @@ export default function DashboardLayout({ children }) {
           <div className="flex items-center gap-2">
             <button
               onClick={() => (isNotesPage ? (() => {})(true) : setShowAddTask(true))}
-              className="btn-primary"
-              style={{ padding: '7px 14px', fontSize: 13 }}
+              className="btn-primary btn-new-task"
             >
-              <Plus className="h-4 w-4" />
+              <Plus className="h-4 w-4 lg:h-5 lg:w-5" />
               <span className="hidden sm:inline">{isNotesPage ? 'New event' : 'New task'}</span>
             </button>
 
@@ -343,7 +343,7 @@ export default function DashboardLayout({ children }) {
               className={`${assistantOpen ? 'lg:flex' : ''} hidden fixed bottom-24 right-6 z-40 w-[420px] h-[min(640px,calc(100vh-9rem))] flex-col overflow-hidden rounded-2xl border bg-white animate-slide-up`}
               style={{ borderColor: 'var(--color-border)', boxShadow: 'var(--shadow-3)' }}
             >
-              <AssistantChat variant="popup" onClose={() => setAssistantOpen(false)} />
+              <AssistantChat variant="popup" open={assistantOpen} onClose={() => setAssistantOpen(false)} />
             </div>
           )}
           <button
