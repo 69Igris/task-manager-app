@@ -34,6 +34,10 @@ async function toProviderError(res) {
   if (res.status === 400 && code === 'tool_use_failed') {
     return new ProviderError('The model produced an invalid tool call.', 'unavailable', true);
   }
+  // Groq retires models; say so instead of a generic rejection.
+  if (code === 'model_not_found' || code === 'model_decommissioned') {
+    return new ProviderError('The configured AI model is no longer available. Set AI_MODEL to a current Groq model.', 'bad_request');
+  }
   if (res.status === 400 || res.status === 404 || res.status === 422) {
     return new ProviderError('The AI provider rejected the request.', 'bad_request');
   }

@@ -101,7 +101,7 @@ A task is called a **potential blocker** only when one of its comments matches b
 ## Setup
 
 1. Choose a provider in `.env` (see `.env.example` for all `AI_*` settings):
-   - **Groq:** `AI_PROVIDER="groq"` and `GROQ_API_KEY`. The default model is `llama-3.3-70b-versatile`; any Groq model works through `AI_MODEL`, since all of them support tool use.
+   - **Groq:** `AI_PROVIDER="groq"` and `GROQ_API_KEY`. The default model is `openai/gpt-oss-120b`. Another Groq model can be set with `AI_MODEL`, as long as it supports tool use; Groq retires models over time, so if chat starts failing with "model not found", pick a current one from the Groq console.
    - **Anthropic:** `AI_PROVIDER="anthropic"` and `ANTHROPIC_API_KEY`. The default model is `claude-opus-5-5`.
 
    Without a key, the assistant page shows a "not configured" notice naming the missing variable, and everything else works as before.

@@ -3,7 +3,7 @@ import { createGroqProvider } from '@/lib/ai/providers/groq';
 import { ProviderError } from '@/lib/ai/providers/errors';
 import { getProvider, isProviderConfigured } from '@/lib/ai/providers';
 
-const cfg = { provider: 'groq', model: 'llama-3.3-70b-versatile', maxOutputTokens: 8192, requestTimeoutMs: 5000 };
+const cfg = { provider: 'groq', model: 'openai/gpt-oss-120b', maxOutputTokens: 8192, requestTimeoutMs: 5000 };
 const tools = [{ name: 'list_tasks', description: 'List tasks', inputSchema: { type: 'object', properties: {}, additionalProperties: false } }];
 
 function mockFetch(responses) {
@@ -51,7 +51,7 @@ describe('Groq provider', () => {
     const req = requests[0];
     expect(req.url).toBe('https://api.groq.com/openai/v1/chat/completions');
     expect(req.init.headers.authorization).toBe('Bearer test-key');
-    expect(req.body).toMatchObject({ model: 'llama-3.3-70b-versatile', tool_choice: 'auto', max_completion_tokens: 8192 });
+    expect(req.body).toMatchObject({ model: 'openai/gpt-oss-120b', tool_choice: 'auto', max_completion_tokens: 8192 });
     expect(req.body.messages.map((m) => m.role)).toEqual(['system', 'user', 'assistant', 'user']);
     expect(req.body.tools[0]).toEqual({ type: 'function', function: { name: 'list_tasks', description: 'List tasks', parameters: tools[0].inputSchema } });
 

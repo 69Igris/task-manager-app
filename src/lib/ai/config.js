@@ -18,7 +18,7 @@ function str(name, fallback) {
 // Per-provider defaults, used when AI_MODEL / AI_MAX_OUTPUT_TOKENS are unset.
 const PROVIDER_DEFAULTS = {
   anthropic: { model: 'claude-opus-5-5', maxOutputTokens: 16000 },
-  groq: { model: 'llama-3.3-70b-versatile', maxOutputTokens: 8192 },
+  groq: { model: 'openai/gpt-oss-120b', maxOutputTokens: 8192 },
 };
 
 export function getAiConfig() {
