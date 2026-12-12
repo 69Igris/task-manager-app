@@ -100,6 +100,25 @@ describe('Groq provider', () => {
     expect(err2.message).toMatch(/no longer available/);
   });
 
+  it('falls back to the next model when the main one is rate limited', async () => {
+    const { fetchImpl, requests } = mockFetch([
+      { status: 429, body: { error: { message: 'Please try again in 20s.' } } },
+      completion({ content: 'from fallback' }),
+    ]);
+    const res = await createGroqProvider({ ...cfg, fallbackModels: ['openai/gpt-oss-20b'] }, { fetchImpl })
+      .startTurn({ system: 's', tools, history: [], userMessage: 'x' }).next();
+    expect(requests.map((r) => r.body.model)).toEqual(['openai/gpt-oss-120b', 'openai/gpt-oss-20b']);
+    expect(res.text).toBe('from fallback');
+
+    const allLimited = mockFetch([
+      { status: 429, body: { error: { message: 'Please try again in 30s.' } } },
+      { status: 429, body: { error: { message: 'Please try again in 5s.' } } },
+    ]);
+    const err = await createGroqProvider({ ...cfg, fallbackModels: ['openai/gpt-oss-20b'] }, { fetchImpl: allLimited.fetchImpl })
+      .startTurn({ system: 's', tools, history: [], userMessage: 'x' }).next().catch((e) => e);
+    expect(err).toMatchObject({ code: 'rate_limited', retryAfterMs: 5250 });
+  });
+
   it('does not duplicate tool results when a failed request is retried', async () => {
     const { fetchImpl, requests } = mockFetch([
       completion({ tool_calls: [{ id: 'c1', type: 'function', function: { name: 'list_tasks', arguments: '{}' } }] }, 'tool_calls'),

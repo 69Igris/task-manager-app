@@ -41,10 +41,36 @@ export function scopedWhere(ctx, extra = {}) {
   return { AND: [visibleTaskWhere(ctx.user.id), extra] };
 }
 
+const normalizeProject = (s) => s.toLowerCase().replace(/\s+/g, ' ').trim();
+
+/**
+ * Map the project name the model gave to an existing project (task "equipment")
+ * the user can see: exact, then case-insensitive, then a single partial match
+ * (models often drop prefixes or abbreviate). Ambiguous or unknown names throw a
+ * ToolError listing real names so the model can correct itself. With
+ * `allowNew`, an unknown name is returned unchanged (creating a new project).
+ */
+export async function resolveProjectName(ctx, name, { allowNew = false } = {}) {
+  const rows = await ctx.prisma.task.findMany({ where: scopedWhere(ctx), select: { equipment: true }, take: 2000 });
+  const projects = [...new Set(rows.map((r) => r.equipment).filter(Boolean))];
+  if (projects.includes(name)) return name;
+  const want = normalizeProject(name);
+  const exact = projects.filter((p) => normalizeProject(p) === want);
+  if (exact.length === 1) return exact[0];
+  const partial = projects.filter((p) => normalizeProject(p).includes(want) || want.includes(normalizeProject(p)));
+  if (partial.length === 1) return partial[0];
+  if (allowNew && partial.length === 0) return name;
+  const options = (partial.length ? partial : projects).slice(0, 15).map((p) => `"${p}"`).join(', ');
+  throw new ToolError(partial.length
+    ? `"${name}" matches several projects: ${options}. Ask the user which one they mean.`
+    : `No project named "${name}". Known projects: ${options || 'none'}.`, 'unknown_project');
+}
+
 /** Load all tasks visible to the user, optionally for one project. */
 export async function loadScopedTasks(ctx, { project, withComments = false } = {}) {
+  const equipment = project ? await resolveProjectName(ctx, project) : null;
   return ctx.prisma.task.findMany({
-    where: scopedWhere(ctx, project ? { equipment: project } : {}),
+    where: scopedWhere(ctx, equipment ? { equipment } : {}),
     orderBy: { createdAt: 'desc' },
     take: 500,
     ...(withComments

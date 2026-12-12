@@ -24,6 +24,38 @@ function parseArguments(raw) {
   }
 }
 
+/**
+ * Groq validates tool calls against the schema server-side and rejects the
+ * whole request when a model sends null for an optional field (gpt-oss does
+ * this often). Let optional properties also accept null; the tool layer
+ * already treats such nulls as omitted.
+ */
+export function allowNullOptionals(schema) {
+  if (!schema || typeof schema !== 'object' || Array.isArray(schema)) return schema;
+  const out = { ...schema };
+  if (out.items) out.items = allowNullOptionals(out.items);
+  if (Array.isArray(out.anyOf)) out.anyOf = out.anyOf.map(allowNullOptionals);
+  if (out.properties) {
+    const required = new Set(out.required || []);
+    out.properties = Object.fromEntries(Object.entries(out.properties).map(([key, prop]) => {
+      const p = allowNullOptionals(prop);
+      return [key, required.has(key) ? p : withNull(p)];
+    }));
+  }
+  return out;
+}
+
+function withNull(p) {
+  if (p.type === 'null' || (Array.isArray(p.type) && p.type.includes('null'))) return p;
+  if (Array.isArray(p.anyOf)) return p.anyOf.some((s) => s.type === 'null') ? p : { ...p, anyOf: [...p.anyOf, { type: 'null' }] };
+  if (typeof p.type === 'string') {
+    const q = { ...p, type: [p.type, 'null'] };
+    if (Array.isArray(p.enum)) q.enum = [...p.enum, null];
+    return q;
+  }
+  return p;
+}
+
 async function toProviderError(res) {
   let body = null;
   try { body = await res.json(); } catch { /* non-JSON error body */ }
@@ -69,7 +101,7 @@ export function createGroqProvider(cfg, { fetchImpl = globalThis.fetch } = {}) {
       ];
       const toolDefs = tools.map((t) => ({
         type: 'function',
-        function: { name: t.name, description: t.description, parameters: t.inputSchema },
+        function: { name: t.name, description: t.description, parameters: allowNullOptionals(t.inputSchema) },
       }));
       const toolNames = new Map();
 
@@ -80,29 +112,42 @@ export function createGroqProvider(cfg, { fetchImpl = globalThis.fetch } = {}) {
           }));
           messages.push(...appended);
 
+          // Groq rate-limits each model separately, so when one is out of
+          // tokens-per-minute, try the fallbacks before making the agent wait.
+          const models = [cfg.model, ...(cfg.fallbackModels || []).filter((m) => m && m !== cfg.model)];
           const timeout = AbortSignal.timeout(cfg.requestTimeoutMs);
           let res;
-          try {
-            res = await fetchImpl(ENDPOINT, {
-              method: 'POST',
-              headers: { authorization: `Bearer ${apiKey}`, 'content-type': 'application/json' },
-              body: JSON.stringify({
-                model: cfg.model,
-                messages,
-                tools: toolDefs,
-                tool_choice: 'auto',
-                max_completion_tokens: cfg.maxOutputTokens,
-                temperature: 0.2,
-              }),
-              signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
-            });
-          } catch (error) {
-            messages.splice(messages.length - appended.length, appended.length);
-            if (error?.name === 'TimeoutError') throw new ProviderError('The AI provider timed out.', 'timeout', true);
-            if (error?.name === 'AbortError') throw new ProviderError('The request was cancelled.', 'timeout');
-            throw new ProviderError('Could not reach the AI provider.', 'unavailable', true);
+          let limited = null;
+          for (const model of models) {
+            try {
+              res = await fetchImpl(ENDPOINT, {
+                method: 'POST',
+                headers: { authorization: `Bearer ${apiKey}`, 'content-type': 'application/json' },
+                body: JSON.stringify({
+                  model,
+                  messages,
+                  tools: toolDefs,
+                  tool_choice: 'auto',
+                  max_completion_tokens: cfg.maxOutputTokens,
+                  temperature: 0.2,
+                }),
+                signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+              });
+            } catch (error) {
+              messages.splice(messages.length - appended.length, appended.length);
+              if (error?.name === 'TimeoutError') throw new ProviderError('The AI provider timed out.', 'timeout', true);
+              if (error?.name === 'AbortError') throw new ProviderError('The request was cancelled.', 'timeout');
+              throw new ProviderError('Could not reach the AI provider.', 'unavailable', true);
+            }
+            if (res.status !== 429) break;
+            const err = await toProviderError(res);
+            if (!limited || (err.retryAfterMs ?? Infinity) < (limited.retryAfterMs ?? Infinity)) limited = err;
           }
 
+          if (res.status === 429) {
+            messages.splice(messages.length - appended.length, appended.length);
+            throw limited;
+          }
           if (!res.ok) {
             // Drop the tool results we just appended so a retry resends them once.
             messages.splice(messages.length - appended.length, appended.length);

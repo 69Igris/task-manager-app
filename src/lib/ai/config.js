@@ -15,10 +15,17 @@ function str(name, fallback) {
   return raw === undefined || raw === '' ? fallback : raw;
 }
 
+// Comma-separated list; "none" means an empty list.
+function list(name, fallback) {
+  const raw = str(name, null);
+  if (raw === null) return fallback;
+  return raw.trim() === 'none' ? [] : raw.split(',').map((v) => v.trim()).filter(Boolean);
+}
+
 // Per-provider defaults, used when AI_MODEL / AI_MAX_OUTPUT_TOKENS are unset.
 const PROVIDER_DEFAULTS = {
   anthropic: { model: 'claude-opus-5-5', maxOutputTokens: 16000 },
-  groq: { model: 'openai/gpt-oss-120b', maxOutputTokens: 8192 },
+  groq: { model: 'openai/gpt-oss-120b', fallbackModels: ['openai/gpt-oss-20b'], maxOutputTokens: 8192 },
 };
 
 // A valid IANA zone for Intl. Hosts like Vercel/AWS Lambda set TZ=":UTC" (the
@@ -43,6 +50,8 @@ export function getAiConfig() {
   return {
     provider,
     model: str('AI_MODEL', defaults.model),
+    // Groq only: tried in order when the main model is rate limited (comma-separated; "none" disables).
+    fallbackModels: list('AI_FALLBACK_MODELS', defaults.fallbackModels || []),
     // Anthropic only.
     effort: str('AI_EFFORT', 'medium'),
     // Anthropic only: "default" enables server-side refusal fallbacks; "off" disables them.
@@ -52,7 +61,8 @@ export function getAiConfig() {
     // Bounded workflow
     maxModelCalls: int('AI_MAX_MODEL_CALLS', 6, { max: 12 }),
     maxToolCalls: int('AI_MAX_TOOL_CALLS', 12, { max: 30 }),
-    requestTimeoutMs: int('AI_REQUEST_TIMEOUT_MS', 90000, { min: 5000 }),
+    // Kept under the chat route's 120 s maxDuration.
+    requestTimeoutMs: int('AI_REQUEST_TIMEOUT_MS', 110000, { min: 5000, max: 115000 }),
     providerRetries: int('AI_PROVIDER_RETRIES', 1, { min: 0, max: 3 }),
 
     // Conversation memory

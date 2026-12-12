@@ -15,7 +15,7 @@ import { dueDateToIso, isoToDueDate } from '../dates';
 import { daysUntilDue } from '../insights';
 import {
   ToolError, dateExpr, loadAccessibleTask, loadScopedTasks, loadUserNames, nameOf,
-  objectId, resolveAssignees, resolveDateOrThrow,
+  objectId, resolveAssignees, resolveDateOrThrow, resolveProjectName,
 } from './shared';
 
 const REMINDER_TYPE = 'deadline_reminder';
@@ -53,6 +53,8 @@ export const createTasks = {
     const actions = [];
     for (const t of tasks) {
       const notes = [];
+      const equipment = await resolveProjectName(ctx, t.project, { allowNew: true });
+      if (equipment !== t.project) notes.push(`Matched existing project "${equipment}".`);
       const assignedTo = t.assignees ? await resolveAssignees(ctx, t.assignees) : [ctx.user.id];
       if (!t.assignees) notes.push('No assignee given — assigned to you.');
       if (assignedTo.length > MAX_ASSIGNEES) throw new ToolError(`A task can have at most ${MAX_ASSIGNEES} assignees.`);
@@ -69,7 +71,7 @@ export const createTasks = {
         args: {
           title: t.title,
           description: t.description || null,
-          equipment: t.project,
+          equipment,
           area: t.area || 'General',
           priority: t.priority || 'medium',
           dueDate: due,
@@ -79,7 +81,7 @@ export const createTasks = {
           kind: 'create',
           title: t.title,
           fields: {
-            project: t.project,
+            project: equipment,
             area: t.area || 'General',
             priority: t.priority || 'medium',
             dueDate: due,

@@ -8,7 +8,7 @@ import { TASK_PRIORITIES, TASK_STATUSES } from '@/lib/tasks/service';
 import { analyzeWorkload, rankTasks, summarizeTasks } from '../insights';
 import {
   UNTRUSTED_NOTE, dateExpr, loadAccessibleTask, loadScopedTasks, loadUserNames, nameOf,
-  objectId, resolveAssignees, resolveDateOrThrow, scopedWhere, taskSummary,
+  objectId, resolveAssignees, resolveDateOrThrow, resolveProjectName, scopedWhere, taskSummary,
 } from './shared';
 import { isoToDueDate } from '../dates';
 
@@ -64,7 +64,7 @@ export const listTasks = {
   }).strict(),
   async run(ctx, args) {
     const filter = {};
-    if (args.project) filter.equipment = args.project;
+    if (args.project) filter.equipment = await resolveProjectName(ctx, args.project);
     if (args.status === 'open') filter.status = { in: ['pending', 'in-progress'] };
     else if (args.status) filter.status = args.status;
     if (args.priority) filter.priority = args.priority;
@@ -163,7 +163,7 @@ export const getSprintSummary = {
   async run(ctx, { project }) {
     const tasks = await loadScopedTasks(ctx, { project, withComments: true });
     const names = await loadUserNames(ctx, tasks);
-    return { note: UNTRUSTED_NOTE, project: project || 'all projects', today: ctx.today, ...shapeSummary(summarizeTasks(tasks, ctx.today, ctx.cfg), ctx, names) };
+    return { note: UNTRUSTED_NOTE, project: project ? (tasks[0]?.equipment || project) : 'all projects', today: ctx.today, ...shapeSummary(summarizeTasks(tasks, ctx.today, ctx.cfg), ctx, names) };
   },
 };
 
@@ -179,7 +179,7 @@ export const getPriorityRecommendations = {
     const workload = analyzeWorkload(tasks, ctx.cfg);
     return {
       note: UNTRUSTED_NOTE,
-      project: project || 'all projects',
+      project: project ? (tasks[0]?.equipment || project) : 'all projects',
       today: ctx.today,
       scoring: 'high=30, medium=15, low=5; overdue +40 (+3/day, max +30); due within the due-soon window +5..+25; in progress +5; stale +10; possible blocker +10',
       ranked: ranked.map(({ task, score, reasons }) => ({ ...taskSummary(task, ctx, names, { descriptionChars: 120 }), score, reasons })),
@@ -224,7 +224,7 @@ export const getDailyBriefing = {
     const ranked = rankTasks(tasks, ctx.today, ctx.cfg).slice(0, 3);
     return {
       note: UNTRUSTED_NOTE,
-      project: project || 'all projects',
+      project: project ? (tasks[0]?.equipment || project) : 'all projects',
       today: ctx.today,
       facts: {
         completedLast24h: tasks.filter((t) => t.completedAt && new Date(t.completedAt) >= since).map(brief),
